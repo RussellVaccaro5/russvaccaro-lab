@@ -92,7 +92,7 @@ The system color scheme is the default. Switching themes saves the selection loc
 After a production build, run the following in a Python 3.12 virtual environment.
 
 ```sh
-python -m pip install playwright==1.58.0
+python -m pip install playwright==1.62.0
 python -m playwright install chromium
 python tests/smoke.py
 ```
