@@ -6,13 +6,17 @@ This is the canonical consolidated package for `https://lab.russvaccaro.com`. It
 
 - Interview Drill: 36 questions, filters, no-repeat shuffling, timers, coaching prompts, copying, and locally stored progress
 - Daily Scratchpad: date navigation, per-day auto-save, quick structures, live counts, legacy-note migration, and one chronological Markdown dump
-- Learning Cards: 30 cards across five topics with a persistent no-repeat shuffle bag
-- Reading Explorer: searchable JSON-backed catalog with filters and sorting
-- MEDDPICC Scorecard: eight evidence criteria, local auto-save, risk summary, and copyable Markdown review
+- Learning Cards: 80 cards across five topics with a persistent no-repeat shuffle bag
+- Reading Explorer: paginated sample catalog with list and grid views, saved filters and sorting
+- MEDDPICC Scorecard: eight qualification ratings, separate written evidence coverage, local auto-save, and Markdown copy or download
 - Account POV Builder: structured discovery prompts, live Markdown output, local auto-save, copying, and download
 - Responsive navigation, persistent light/dark theme, changelog, custom 404 page, and social-preview metadata
 
-All persistence is browser-only. The site needs no database, account system, API key, server adapter, or environment variable.
+Public tools work without authentication or server configuration. Drafts and practice data stay in the browser. The protected editor uses Vercel functions and the GitHub App setup below.
+
+The Lab homepage and Sales directory use `src/data/experiments.ts`. The header and footer are Astro components. `src/styles/site.css`, `public/theme.js` and `public/favicon.svg` mirror `assets/site.css`, `assets/theme.js` and `favicon.svg` in the Jekyll repository. Keep these copies aligned. Tool styles live in `global.css` and page components. Preserve the redirects in `vercel.json` for old bookmarks.
+
+The Reading Explorer remembers search text, topic, status, sort order and list preference in `rv-lab-reading-view-v1`. Clear filters resets the search and filters. When storage is blocked, tools keep working in memory. Copy or export drafts before leaving the page.
 
 ## Routes
 
@@ -21,6 +25,7 @@ All persistence is browser-only. The site needs no database, account system, API
 /reading/
 /learning/
 /changelog/
+/editor/
 /sales/
 /sales/interview/
 /sales/meddpicc/
@@ -34,7 +39,7 @@ All persistence is browser-only. The site needs no database, account system, API
 Use Node.js 22.12 or newer.
 
 ```bash
-npm install
+npm ci
 npm run dev
 ```
 
@@ -59,7 +64,6 @@ All four datasets are validated when Astro imports them during the production bu
 
 ## Protected content editor
 
-
 The repository includes a form-based editor at `/editor/` with search, create, duplicate, delete, live validation, JSON import/export, previews, and GitHub pull-request publishing. It runs in the existing Vercel project: visit `https://lab.russvaccaro.com/editor/`, sign in with an approved GitHub account, make changes, and create a pull request.
 
 ### One-time GitHub App setup
@@ -78,6 +82,19 @@ The repository includes a form-based editor at `/editor/` with search, create, d
 6. Redeploy once so Vercel applies the variables.
 
 Authentication uses an eight-hour, signed, HTTP-only cookie. Every publish request verifies that session server-side before using the GitHub App to create a timestamped branch, commit changed JSON files, and open a pull request. It never merges directly. Do not put authentication or GitHub secrets in variables beginning with `PUBLIC_`.
-=======
 
 See `CONSOLIDATION_REPORT.md` for the source-folder comparison, intentional repetition, rejected conflicts, and merge decisions.
+
+## Theme and browser checks
+
+The system color scheme is the default. Switching themes saves the selection locally and, on the two production hosts, sets a one-year secure `rv-theme` preference cookie scoped to russvaccaro.com. It contains only `light` or `dark`.
+
+After a production build, run the following in a Python 3.12 virtual environment.
+
+```sh
+python -m pip install playwright==1.58.0
+python -m playwright install chromium
+python tests/smoke.py
+```
+
+Set `CHROMIUM` to use an existing browser executable. Tests serve built files directly through Playwright and check links, keyboard access, responsive widths and theme persistence. Lab checks also cover blocked storage, malformed drafts, exports, pagination and practice tools. The editor session is stubbed as signed out. No authentication or publishing requests are made.

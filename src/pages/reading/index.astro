@@ -14,10 +14,9 @@ const finishedCount = books.filter((book) => book.status === 'Finished').length;
 >
   <div class="page-shell reading-page">
     <PageIntro
-      eyebrow="Data-driven page · Experiment 04"
+      eyebrow="Sample catalog"
       title="Reading explorer"
-      description="Turn a flat reading list into a shelf you can search by idea, topic, author, or status. The starter catalog lives in one editable JSON file."
-      status="Starter data"
+      description="Search by title, author or topic. Reading status and ratings are sample data."
     >
       <div class="reading-summary" aria-label="Reading catalog summary">
         <div><strong>{books.length}</strong><span>titles</span></div>
@@ -28,7 +27,7 @@ const finishedCount = books.filter((book) => book.status === 'Finished').length;
     <section class="reading-controls tool-panel" aria-label="Reading filters">
       <div class="field-group search-field">
         <label for="book-search">Search</label>
-        <input id="book-search" type="search" placeholder="Title, author, or idea…" autocomplete="off" />
+        <input id="book-search" type="search" placeholder="Title or author" autocomplete="off" />
       </div>
       <div class="field-group">
         <label for="topic-filter">Topic</label>
@@ -56,11 +55,12 @@ const finishedCount = books.filter((book) => book.status === 'Finished').length;
     </section>
 
     <div class="results-row">
-      <p id="result-count" aria-live="polite">Showing {books.length} titles</p>
+      <p tabindex="-1" id="result-count" aria-live="polite">Showing {books.length} titles</p>
+      <button class="text-button" id="change-view" type="button" hidden>Grid view</button>
       <button class="text-button" id="clear-filters" type="button">Clear filters</button>
     </div>
 
-    <section class="book-grid" id="book-grid" aria-label="Reading catalog">
+    <section class="book-grid compact" id="book-grid" aria-label="Reading catalog">
       {books.map((book) => (
         <article
           class="book-card"
@@ -80,7 +80,7 @@ const finishedCount = books.filter((book) => book.status === 'Finished').length;
             <h2>{book.title}</h2>
             <p class="book-author">{book.author}</p>
           </div>
-          <p class="book-note">{book.note}</p>
+          {book.note && <p class="book-note">{book.note}</p>}
           <div class="book-rating" aria-label={book.rating ? `${book.rating} out of 5 stars` : 'Not yet rated'}>
             {book.rating ? `${'★'.repeat(book.rating)}${'☆'.repeat(5 - book.rating)}` : 'Not yet rated'}
           </div>
@@ -94,13 +94,11 @@ const finishedCount = books.filter((book) => book.status === 'Finished').length;
       <button class="button-secondary" id="empty-clear" type="button">Reset the shelf</button>
     </div>
 
-    <section class="data-note" aria-labelledby="data-note-title">
-      <div>
-        <p class="kicker">How to make it yours</p>
-        <h2 id="data-note-title">One file controls the shelf.</h2>
-      </div>
-      <p>Replace the starter entries in <code>src/data/books.json</code>. Astro renders the catalog; the browser handles search, filters, and sorting without a database.</p>
-    </section>
+    <nav aria-label="Catalog pages" id="pagination" hidden>
+      <button class="button-secondary" type="button" id="previous-page">Previous</button>
+      <span id="page-number"></span>
+      <button class="button-secondary" type="button" id="next-page">Next</button>
+    </nav>
   </div>
 </BaseLayout>
 
@@ -125,36 +123,88 @@ const finishedCount = books.filter((book) => book.status === 'Finished').length;
     return statusOrder[a.dataset.status!] - statusOrder[b.dataset.status!] || a.dataset.title!.localeCompare(b.dataset.title!);
   };
 
-  const applyFilters = () => {
+  const previous = document.querySelector<HTMLButtonElement>('#previous-page')!;
+  const next = document.querySelector<HTMLButtonElement>('#next-page')!;
+  const pagination = document.querySelector<HTMLElement>('#pagination')!;
+  const pageNumber = document.querySelector<HTMLElement>('#page-number')!;
+  const view = document.querySelector<HTMLButtonElement>('#change-view')!;
+  const pageSize = 12;
+  const storageKey = 'rv-lab-reading-view-v1';
+  let page = 1;
+  let compact = true;
+  let matches: HTMLElement[] = [];
+
+  // Keep preferences on this device and out of request URLs.
+  try {
+    const prefs = JSON.parse(localStorage.getItem(storageKey) || '{}');
+    if (typeof prefs.query === 'string') searchInput.value = prefs.query;
+    for (const field of [topicFilter, statusFilter, sortSelect]) {
+      if (Array.from(field.options).some((option) => option.value === prefs[field.id])) field.value = prefs[field.id];
+    }
+    compact = prefs.compact !== false;
+  } catch { /* Browsing works even without storage. */ }
+
+  function showPage(number: number) {
+    const pages = Math.ceil(matches.length / pageSize);
+    page = Math.max(1, Math.min(number, pages));
+    const start = (page - 1) * pageSize;
+    const current = matches.slice(start, start + pageSize);
+    grid.replaceChildren(...current);
+    grid.classList.toggle('compact', compact);
+    view.hidden = false;
+    view.textContent = compact ? 'Grid view' : 'List view';
+    resultCount.textContent = matches.length
+      ? `${start + 1}–${start + current.length} of ${matches.length} titles`
+      : 'No titles';
+    emptyState.hidden = matches.length !== 0;
+    pagination.hidden = pages < 2;
+    pageNumber.textContent = `${page} of ${pages}`;
+    previous.disabled = page === 1;
+    next.disabled = page >= pages;
+  }
+
+  function applyFilters() {
     const query = searchInput.value.trim().toLowerCase();
-    let visible = 0;
+    matches = cards.filter(({ dataset }) =>
+      (!query || dataset.search!.includes(query)) &&
+      (topicFilter.value === 'all' || dataset.topic === topicFilter.value) &&
+      (statusFilter.value === 'all' || dataset.status === statusFilter.value)
+    ).sort(compareCards);
+    showPage(1);
+  }
 
-    cards.sort(compareCards).forEach((card) => {
-      const matchesSearch = !query || card.dataset.search!.includes(query);
-      const matchesTopic = topicFilter.value === 'all' || card.dataset.topic === topicFilter.value;
-      const matchesStatus = statusFilter.value === 'all' || card.dataset.status === statusFilter.value;
-      card.hidden = !(matchesSearch && matchesTopic && matchesStatus);
-      if (!card.hidden) visible += 1;
-      grid.append(card);
-    });
+  function remember() {
+    try {
+      localStorage.setItem(storageKey, JSON.stringify({
+        query: searchInput.value, compact,
+        [topicFilter.id]: topicFilter.value,
+        [statusFilter.id]: statusFilter.value,
+        [sortSelect.id]: sortSelect.value,
+      }));
+    } catch { /* Keep filters in memory. */ }
+  }
 
-    resultCount.textContent = `Showing ${visible} ${visible === 1 ? 'title' : 'titles'}`;
-    emptyState.hidden = visible !== 0;
-  };
-
-  const clearFilters = () => {
+  function clearFilters() {
     searchInput.value = '';
     topicFilter.value = 'all';
     statusFilter.value = 'all';
     sortSelect.value = 'status';
     applyFilters();
+    remember();
     searchInput.focus();
-  };
+  }
 
-  searchInput.addEventListener('input', applyFilters);
-  topicFilter.addEventListener('change', applyFilters);
-  statusFilter.addEventListener('change', applyFilters);
-  sortSelect.addEventListener('change', applyFilters);
+  for (const field of [searchInput, topicFilter, statusFilter, sortSelect]) {
+    field.addEventListener('input', () => { applyFilters(); remember(); });
+  }
+  for (const button of [previous, next]) {
+    button.addEventListener('click', () => {
+      showPage(page + (button === next ? 1 : -1));
+      resultCount.focus();
+      resultCount.scrollIntoView({ block: 'start' });
+    });
+  }
+  view.addEventListener('click', () => { compact = !compact; showPage(page); remember(); });
   clearButton.addEventListener('click', clearFilters);
   emptyClear.addEventListener('click', clearFilters);
   applyFilters();
@@ -217,6 +267,8 @@ const finishedCount = books.filter((book) => book.status === 'Finished').length;
     display: flex;
     align-items: center;
     justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0 1rem;
     min-height: 4rem;
   }
 
@@ -242,7 +294,7 @@ const finishedCount = books.filter((book) => book.status === 'Finished').length;
 
   .book-card {
     display: flex;
-    min-height: 23rem;
+    min-height: 14rem;
     flex-direction: column;
     padding: 1.2rem;
     border: 1px solid var(--line);
@@ -264,7 +316,7 @@ const finishedCount = books.filter((book) => book.status === 'Finished').length;
     border-radius: 999px;
     color: var(--status-color);
     background: color-mix(in srgb, var(--status-color) 12%, transparent);
-    font-size: 0.62rem;
+    font-size: .8rem;
     font-weight: 750;
   }
 
@@ -275,10 +327,10 @@ const finishedCount = books.filter((book) => book.status === 'Finished').length;
   .book-year {
     color: var(--faint);
     font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-    font-size: 0.67rem;
+    font-size: .8rem;
   }
 
-  .book-copy { padding-block: 2.5rem 1.2rem; }
+  .book-copy { padding-block: 1rem; }
 
   .book-topic {
     margin: 0;
@@ -292,7 +344,7 @@ const finishedCount = books.filter((book) => book.status === 'Finished').length;
   .book-copy h2 {
     margin: 0.42rem 0 0.4rem;
     font-family: Georgia, 'Times New Roman', serif;
-    font-size: clamp(1.75rem, 3vw, 2.35rem);
+    font-size: 1.55rem;
     font-weight: 500;
     letter-spacing: -0.04em;
     line-height: 1;
@@ -314,8 +366,8 @@ const finishedCount = books.filter((book) => book.status === 'Finished').length;
   .book-rating {
     margin-top: auto;
     padding-top: 1.25rem;
-    color: var(--orange);
-    font-size: 0.72rem;
+    color: var(--muted);
+    font-size: .8rem;
     letter-spacing: 0.08em;
   }
 
@@ -336,35 +388,42 @@ const finishedCount = books.filter((book) => book.status === 'Finished').length;
     line-height: 1;
   }
 
-  .data-note {
+  #change-view[hidden] { display: none; }
+  #result-count { margin-right: auto; scroll-margin-top: 1rem; }
+  .results-row button { min-height: 44px; }
+  #pagination:not([hidden]) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .65rem;
+    justify-content: center;
+    align-items: center;
+    margin-top: 1.5rem;
+  }
+  .book-grid.compact { display: block; }
+  .compact .book-card {
     display: grid;
-    grid-template-columns: 0.8fr 1.2fr;
-    gap: clamp(2rem, 8vw, 7rem);
-    margin-top: clamp(5rem, 10vw, 9rem);
-    padding-top: 2rem;
+    grid-template-columns: minmax(0, 1fr) 10rem 8rem;
+    align-items: center;
+    gap: .4rem 1rem;
+    min-height: 0;
+    border: 0;
     border-top: 1px solid var(--line);
+    border-radius: 0;
+    background: none;
+    padding: 1rem 0;
   }
-
-  .data-note h2 {
-    margin: 0.4rem 0 0;
-    font-family: Georgia, 'Times New Roman', serif;
-    font-size: clamp(2rem, 4vw, 3.4rem);
-    font-weight: 500;
-    letter-spacing: -0.045em;
-    line-height: 1;
-  }
-
-  .data-note > p {
-    margin: 0;
-    color: var(--muted);
-  }
-
-  code {
-    padding: 0.13rem 0.3rem;
-    border-radius: 0.3rem;
-    color: var(--text);
-    background: var(--surface-soft);
-    font-size: 0.83em;
+  .compact .book-copy { grid-area: 1 / 1; padding: 0; }
+  .compact .book-copy h2 { font: 600 1rem/1.4 system-ui, sans-serif; letter-spacing: normal; margin: .1rem 0; }
+  .compact .book-topic { text-transform: none; letter-spacing: normal; font-weight: 500; font-size: .8rem; }
+  .compact .book-note { grid-column: 1 / -1; grid-row: 2; }
+  .compact .book-rating { padding: 0; margin: 0; text-align: right; }
+  .compact .book-status { font-weight: 500; color: var(--muted); font-size: .8rem; padding: 0; background: none; }
+  .book-card { overflow-wrap: anywhere; }
+  @media (max-width: 700px) {
+    .compact .book-card { grid-template-columns: 1fr auto; }
+    .compact .book-topline { justify-content: start; gap: .75rem; }
+    .compact .book-copy { grid-column: 1 / -1; }
+    .compact .book-note { grid-row: 3; }
   }
 
   @media (max-width: 920px) {
@@ -374,8 +433,8 @@ const finishedCount = books.filter((book) => book.status === 'Finished').length;
 
   @media (max-width: 620px) {
     .reading-summary { display: none; }
-    .reading-controls,
-    .book-grid,
-    .data-note { grid-template-columns: 1fr; }
+    .book-grid { grid-template-columns: 1fr; }
+    .reading-controls { padding: .75rem; }
+    .reading-controls .field-group { min-width: 0; }
   }
 </style>

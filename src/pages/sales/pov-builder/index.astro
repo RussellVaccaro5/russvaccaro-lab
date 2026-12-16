@@ -10,10 +10,9 @@ import { discoveryQuestions } from '../../../data/discovery-questions';
 >
   <div class="page-shell pov-page">
     <PageIntro
-      eyebrow="Sales research tool · Experiment 06"
+      eyebrow="Sales research tool"
       title="Account POV builder"
       description="Move from scattered account signals to a commercial hypothesis you can test. Separate what you know, what you infer, and what discovery still needs to prove."
-      status="Saves locally"
     >
       <div class="completion-card" aria-label="POV completion">
         <strong id="completion-count">0 / 8</strong>
@@ -30,7 +29,7 @@ import { discoveryQuestions } from '../../../data/discovery-questions';
         <label for="solution">Solution lens</label>
         <input id="solution" type="text" placeholder="Product, category, or initiative" autocomplete="off" />
       </div>
-      <div class="save-state" aria-live="polite"><span></span><p id="save-state">Draft stored in this browser</p></div>
+      <p class="storage-message" role="status" id="save-state">Saves to this browser as you type</p>
     </section>
 
     <div class="pov-workspace">
@@ -79,6 +78,7 @@ import { discoveryQuestions } from '../../../data/discovery-questions';
 </BaseLayout>
 
 <script>
+  import { localDraft, downloadMarkdown } from '../../../utils/drafts';
   import { discoveryQuestions } from '../../../data/discovery-questions';
 
   const STORAGE_KEY = 'rv-lab-pov-builder-v1';
@@ -129,39 +129,18 @@ import { discoveryQuestions } from '../../../data/discovery-questions';
     ].join('\n');
   };
 
-  let saveTimer = 0;
-  const update = () => {
-    const state = getState();
+  const draft = localDraft(STORAGE_KEY, saveState);
+  const update = (state = getState()) => {
     const complete = Object.values(state.fields).filter(Boolean).length;
     output.textContent = buildMarkdown(state);
     completionCount.textContent = `${complete} / ${discoveryQuestions.length}`;
-    saveState.textContent = 'Saving locally…';
-    window.clearTimeout(saveTimer);
-    saveTimer = window.setTimeout(() => {
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-        saveState.textContent = 'Draft stored in this browser';
-      } catch {
-        saveState.textContent = 'Browser storage is unavailable';
-      }
-    }, 250);
   };
 
-  const restore = () => {
-    try {
-      const stored = localStorage.getItem(STORAGE_KEY);
-      if (!stored) return;
-      const state = JSON.parse(stored) as Partial<PovState>;
-      accountInput.value = state.account ?? '';
-      solutionInput.value = state.solution ?? '';
-      textareas.forEach((textarea) => {
-        const id = textarea.closest<HTMLElement>('[data-field]')!.dataset.field!;
-        textarea.value = state.fields?.[id] ?? '';
-      });
-    } catch { /* Ignore malformed or unavailable storage. */ }
-  };
-
-  [accountInput, solutionInput, ...textareas].forEach((input) => input.addEventListener('input', update));
+  [accountInput, solutionInput, ...textareas].forEach((input) => input.addEventListener('input', () => {
+    const state = getState();
+    update(state);
+    draft.save(state);
+  }));
 
   copyButton.addEventListener('click', async () => {
     try {
@@ -173,14 +152,8 @@ import { discoveryQuestions } from '../../../data/discovery-questions';
   downloadButton.addEventListener('click', () => {
     const state = getState();
     const filename = `${state.account || 'account'}-pov`.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
-    const blob = new Blob([buildMarkdown(state)], { type: 'text/markdown;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const anchor = document.createElement('a');
-    anchor.href = url;
-    anchor.download = `${filename}.md`;
-    anchor.click();
-    URL.revokeObjectURL(url);
-    showToast('Markdown downloaded');
+    showToast(downloadMarkdown(buildMarkdown(state), filename + '.md')
+      ? 'Markdown download requested' : 'Download unavailable. Copy the POV instead.');
   });
 
   resetButton.addEventListener('click', () => {
@@ -188,12 +161,24 @@ import { discoveryQuestions } from '../../../data/discovery-questions';
     accountInput.value = '';
     solutionInput.value = '';
     textareas.forEach((textarea) => { textarea.value = ''; });
-    try { localStorage.removeItem(STORAGE_KEY); } catch { /* No stored state to remove. */ }
     update();
-    showToast('POV draft reset');
+    if (draft.clear()) showToast('POV draft reset');
   });
 
-  restore();
+  draft.restore((value) => {
+    const state = value as PovState;
+    if (typeof state.account !== 'string' || typeof state.solution !== 'string' ||
+        !state.fields || typeof state.fields !== 'object' || Array.isArray(state.fields) ||
+        Object.values(state.fields).some((field) => typeof field !== 'string')) {
+      throw new Error('Invalid POV draft');
+    }
+    accountInput.value = state.account;
+    solutionInput.value = state.solution;
+    textareas.forEach((textarea) => {
+      const id = textarea.closest<HTMLElement>('[data-field]')!.dataset.field!;
+      textarea.value = state.fields[id] ?? '';
+    });
+  });
   update();
 </script>
 
@@ -214,24 +199,14 @@ import { discoveryQuestions } from '../../../data/discovery-questions';
 
   .account-strip {
     display: grid;
-    grid-template-columns: 1fr 1fr auto;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
     align-items: end;
     gap: 0.8rem;
     margin-bottom: 1rem;
     padding: 0.9rem;
   }
 
-  .save-state {
-    display: flex;
-    min-height: 2.75rem;
-    align-items: center;
-    gap: 0.48rem;
-    padding: 0 0.7rem;
-    color: var(--muted);
-  }
-
-  .save-state span { width: 0.42rem; height: 0.42rem; border-radius: 50%; background: var(--green); box-shadow: 0 0 0 4px color-mix(in srgb, var(--green) 12%, transparent); }
-  .save-state p { margin: 0; font-size: 0.67rem; }
+  .storage-message { max-width: 17rem; margin: 0; }
 
   .pov-workspace {
     display: grid;
@@ -303,7 +278,7 @@ import { discoveryQuestions } from '../../../data/discovery-questions';
 
   @media (max-width: 920px) {
     .account-strip { grid-template-columns: 1fr 1fr; }
-    .save-state { grid-column: 1 / -1; min-height: auto; }
+    .storage-message { grid-column: 1 / -1; min-height: auto; }
     .pov-workspace { grid-template-columns: 1fr; }
     .output-column { position: static; }
   }
@@ -311,7 +286,7 @@ import { discoveryQuestions } from '../../../data/discovery-questions';
   @media (max-width: 600px) {
     .completion-card { display: none; }
     .account-strip { grid-template-columns: 1fr; }
-    .save-state { grid-column: auto; }
+    .storage-message { grid-column: auto; }
     .output-actions { grid-template-columns: 1fr; }
     .output-actions .button-ghost { grid-column: auto; }
   }

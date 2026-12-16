@@ -3,44 +3,9 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
 import PageIntro from '../../components/PageIntro.astro';
 import ExperimentCard from '../../components/ExperimentCard.astro';
 
-const salesTools = [
-  {
-    href: '/sales/interview/',
-    number: '01',
-    title: 'Interview drill',
-    description: 'Practice one sales interview question at a time with filters, timers, follow-up pressure tests, and locally stored progress.',
-    category: 'Practice',
-    status: 'Shipped' as const,
-    technologies: ['Shuffle bag', 'Timers', 'localStorage'],
-    learning: 'Better prompts test decisions and evidence, not memorized frameworks.',
-    next: 'Import custom prompts for a specific interview process.',
-    accent: 'green' as const,
-  },
-  {
-    href: '/sales/meddpicc/',
-    number: '05',
-    title: 'MEDDPICC scorecard',
-    description: 'Review eight qualification dimensions, record the evidence, and create a concise deal-risk summary.',
-    category: 'Deal inspection',
-    status: 'Prototype' as const,
-    technologies: ['Interactive form', 'Auto-save', 'Clipboard'],
-    learning: 'A score is useful only when its evidence and next action remain visible.',
-    next: 'Support several named deals stored locally.',
-    accent: 'orange' as const,
-  },
-  {
-    href: '/sales/pov-builder/',
-    number: '06',
-    title: 'Account POV builder',
-    description: 'Organize account signals, likely impact, stakeholders, evidence, and discovery questions into a testable point of view.',
-    category: 'Account research',
-    status: 'Prototype' as const,
-    technologies: ['JSON prompts', 'Auto-save', 'Markdown export'],
-    learning: 'Useful personalization starts with a falsifiable commercial hypothesis.',
-    next: 'Add optional signal collection from public sources.',
-    accent: 'blue' as const,
-  },
-];
+import { experiments } from '../../data/experiments';
+
+const salesTools = experiments.filter((tool) => tool.sales);
 ---
 
 <BaseLayout
@@ -50,8 +15,8 @@ const salesTools = [
   <div class="page-shell sales-hub">
     <PageIntro
       eyebrow="Sales workbench"
-      title="Practice the judgment behind the process."
-      description="Three narrow tools for preparing better answers, inspecting deal evidence, and turning account research into a point of view."
+      title="Sales tools"
+      description="Rehearse an answer, review the evidence for a deal or plan an account conversation."
     />
 
     <section class="sales-tool-grid" aria-label="Sales experiments">
@@ -83,7 +48,7 @@ const salesTools = [
     display: grid;
     grid-template-columns: 0.7fr 1.3fr;
     gap: clamp(2rem, 8vw, 7rem);
-    margin-top: clamp(5rem, 10vw, 9rem);
+    margin-top: 3rem;
     padding-top: 2rem;
     border-top: 1px solid var(--line);
   }
@@ -91,7 +56,7 @@ const salesTools = [
   .sales-loop h2 {
     margin: 0.4rem 0 0;
     font-family: Georgia, 'Times New Roman', serif;
-    font-size: clamp(2rem, 4vw, 3.5rem);
+    font-size: 1.75rem;
     font-weight: 500;
     letter-spacing: -0.045em;
     line-height: 1;

@@ -10,7 +10,7 @@ import { interviewCategories, interviewDifficulties, interviewQuestions } from '
 >
   <div class="page-shell interview-page">
     <PageIntro
-      eyebrow="Sales practice · Experiment 01"
+      eyebrow="Sales practice"
       title="Interview drill"
       description="Practice one answer at a time. Filter the deck, start a short timer, then reveal the follow-up pressure test."
     >
@@ -20,6 +20,7 @@ import { interviewCategories, interviewDifficulties, interviewQuestions } from '
       </div>
     </PageIntro>
 
+    <p class="storage-message" role="status" id="storage-warning" hidden></p>
     <div class="interview-workspace">
       <aside class="tool-panel drill-controls" aria-label="Interview drill settings">
         <div class="control-heading">
@@ -182,7 +183,7 @@ import { interviewCategories, interviewDifficulties, interviewQuestions } from '
 
   const readJSON = <T,>(key: string, fallback: T): T => {
     try {
-      const stored = localStorage.getItem(key) ?? sessionStorage.getItem(key);
+      const stored = (key === SETTINGS_KEY ? localStorage : sessionStorage).getItem(key);
       return stored ? { ...fallback, ...JSON.parse(stored) } : fallback;
     } catch {
       return fallback;
@@ -191,13 +192,30 @@ import { interviewCategories, interviewDifficulties, interviewQuestions } from '
 
   let settings = readJSON<Settings>(SETTINGS_KEY, defaultSettings);
   let queueState = readJSON<QueueState>(QUEUE_KEY, { queues: {} });
+  const ids = new Set(interviewQuestions.map((q) => q.id));
+  settings.practiced = Array.isArray(settings.practiced)
+    ? [...new Set(settings.practiced.filter((id) => ids.has(id)))] : [];
+  if (![0, 60, 120].includes(settings.timer)) settings.timer = 0;
+  if (!queueState.queues || typeof queueState.queues !== 'object' || Array.isArray(queueState.queues)) {
+    queueState.queues = {};
+  }
   let currentQuestion = interviewQuestions[0];
   let timerRemaining = settings.timer;
   let timerInterval: number | undefined;
   let timerIsRunning = false;
 
-  const saveSettings = () => localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
-  const saveQueues = () => sessionStorage.setItem(QUEUE_KEY, JSON.stringify(queueState));
+  const save = (key: string, data: Settings | QueueState) => {
+    try {
+      const storage = key === SETTINGS_KEY ? localStorage : sessionStorage;
+      storage.setItem(key, JSON.stringify(data));
+    } catch {
+      const warning = document.querySelector<HTMLElement>('#storage-warning')!;
+      warning.hidden = false;
+      warning.textContent = 'Browser storage unavailable. Practice progress may reset on reload.';
+    }
+  };
+  const saveSettings = () => save(SETTINGS_KEY, settings);
+  const saveQueues = () => save(QUEUE_KEY, queueState);
 
   const showToast = (message: string) => {
     const toast = document.createElement('div');
@@ -288,10 +306,18 @@ import { interviewCategories, interviewDifficulties, interviewQuestions } from '
   };
 
   const drawQuestion = () => {
-    const pool = getPool();
+    let pool = getPool();
+    if (!pool.length) {
+      settings.category = categoryFilter.value = 'all';
+      settings.difficulty = difficultyFilter.value = 'all';
+      saveSettings();
+      showToast('No questions match that combination. Showing the full deck.');
+      pool = getPool();
+    }
     const queueKey = getQueueKey();
     const validIds = new Set(pool.map((question) => question.id));
-    let queue = (queueState.queues[queueKey] ?? []).filter((id) => validIds.has(id));
+    const storedQueue = queueState.queues[queueKey];
+    let queue = Array.isArray(storedQueue) ? [...new Set(storedQueue.filter((id) => validIds.has(id)))] : [];
 
     if (queue.length === 0) {
       queue = makeShuffleBag(pool.map((question) => question.id), queueState.lastQuestionId);

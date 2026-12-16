@@ -2,20 +2,22 @@
 
 ## Purpose
 
-This is the canonical source for `https://lab.russvaccaro.com`: a static, browser-only Astro lab of small tools for sales practice, learning, reading, and thinking. Keep it dependency-light and inspectable. It has no accounts, database, API keys, server adapter, or required environment variables; do not add those layers unless a feature clearly requires them and the owner agrees.
+The public tools on `https://lab.russvaccaro.com` use static Astro pages and browser storage. They require no account or server secrets. The separate publishing editor uses GitHub authentication and Vercel functions in `api/` with shared helpers in `lib/`. Keep those credentials server-side and preserve publishing through pull requests.
 
 ## Architecture and repository map
 
 - Astro 7 + TypeScript/ES modules, with static output and trailing-slash URLs. `src/layouts/BaseLayout.astro` owns metadata, canonical/social URLs, the early theme bootstrap, and the shared header/footer.
 - Routes live under `src/pages/`; interactive tools use page-local, client-side TypeScript in `.astro` files. Preserve the published route structure when moving files.
 - Reusable presentation belongs in `src/components/`. Shared tokens, layout primitives, accessibility helpers, and common controls belong in `src/styles/global.css`; route-specific styles stay scoped in their page/component.
-- Editable content lives in `src/data/`: `books.json`, `interview-questions.ts`, `learning-cards.ts`, and `discovery-questions.json`. `src/utils/shuffle.ts` is the shared non-mutating Fisher-Yates/shuffle-bag implementation.
+- Editable content lives in `src/data/`: `books.json`, `interview-questions.json`, `learning-cards.json`, and `discovery-questions.json`. `src/utils/shuffle.ts` is the shared non-mutating Fisher-Yates/shuffle-bag implementation.
+- `src/data/experiments.ts` supplies home and Sales. Keep `src/styles/site.css`, `public/theme.js` and `public/favicon.svg` aligned with the main site copies. The only preference shared across domains is light or dark mode.
+- `src/utils/drafts.ts` handles local sales drafts and Markdown downloads. `vercel.json` also defines permanent redirects for legacy links.
 - `public/` contains stable root-served assets. `CONSOLIDATION_REPORT.md` records why this source tree and design system won over earlier overlapping implementations.
 
 ## Invariants and compatibility
 
 - Preserve `astro.config.mjs`'s canonical site (`https://lab.russvaccaro.com`), static output, and `trailingSlash: 'always'` unless the owner decides on a deployment/URL change. The external main-site URL is `https://russvaccaro.com`.
-- Browser persistence is part of the product contract. Do not rename, repurpose, or silently change the schema of these keys: `rv-lab-theme`, `rv-lab-interview-settings-v1`, `rv-lab-interview-queues-v1`, `rv-lab-learning-decks-v1`, `rv-lab-meddpicc-v1`, `rv-lab-pov-builder-v1`, `rv-lab-daily-pages-v2`, or legacy migration input `rv-lab-scratchpad-v1`. Introduce a versioned key/schema and an explicit migration for incompatible changes.
+- Browser persistence is part of the product contract. Do not rename, repurpose, or silently change the schema of these keys: `rv-lab-theme`, `rv-lab-reading-view-v1`, `rv-lab-interview-settings-v1`, `rv-lab-interview-queues-v1`, `rv-lab-learning-decks-v1`, `rv-lab-meddpicc-v1`, `rv-lab-pov-builder-v1`, `rv-lab-daily-pages-v2`, or legacy migration input `rv-lab-scratchpad-v1`. Introduce a versioned key/schema and an explicit migration for incompatible changes.
 - Interview question IDs, learning-card IDs, discovery-question IDs, MEDDPICC `data-criterion` IDs, and daily-page `YYYY-MM-DD` local-date keys connect rendered content to saved state. Keep published IDs stable; add new IDs rather than recycling old ones.
 - Keep the scratchpad v1-to-v2 migration and its `{ version: 2, pages: Record<string, DailyPage> }` envelope. Date navigation intentionally uses the browser's local calendar, not UTC.
 - Shuffle-bag behavior is intentional: it prevents repeats across draws/refreshes. Filter stored bags against current IDs and retain graceful behavior when storage is blocked or malformed.
@@ -23,7 +25,7 @@ This is the canonical source for `https://lab.russvaccaro.com`: a static, browse
 
 ## Design and implementation conventions
 
-- Extend the existing warm editorial system: CSS custom properties support light/dark themes; Georgia is used for display headings and the system sans stack for UI/body text; green/orange/blue are established accents; surfaces use restrained borders, radii, and shadows.
+- Extend the existing warm editorial system: CSS custom properties support light/dark themes; Georgia is used for display headings and the system sans stack for UI/body text; use green for links and reserve other colors for meaningful distinctions. Keep borders subtle and avoid decorative gradients and shadows.
 - Build new pages on `BaseLayout` and prefer `PageIntro`, existing card/status components, `.shell`/`.page-shell`, `.tool-panel`, and existing button/field patterns before creating variants.
 - Preserve accessibility behavior: semantic landmarks and headings, the `#main-content` skip target, labels, visible `:focus-visible`, `aria-live` feedback, expanded/pressed state, keyboard/Escape behavior, and meaningful empty/error states.
 - Keep interactions browser-native and page-local unless code is genuinely reused. Prefer structured data plus Astro rendering over duplicated markup. Keep shuffle helpers non-mutating.
@@ -38,11 +40,12 @@ Make the smallest coherent change and do not broaden a tool into platform infras
 
 Use Node.js 22.12 or newer.
 
-- `npm install` — install the locked dependencies.
+- `npm ci` — install the locked dependencies.
 - `npm run dev` — local Astro development server.
 - `npm run check` — Astro and TypeScript validation.
 - `npm run build` — required production validation (`astro check && astro build`).
 - `npm run preview` — serve the completed static build for manual review.
+- `python tests/smoke.py` — browser checks after building (see README).
 
 ## Definition of done
 
