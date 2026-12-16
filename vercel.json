@@ -4,5 +4,77 @@
     "api/publish.mjs": {
       "maxDuration": 30
     }
-  }
+  },
+  "redirects": [
+    {
+      "source": "/interview-drill",
+      "destination": "/sales/interview/",
+      "permanent": true
+    },
+    {
+      "source": "/interview-drill/",
+      "destination": "/sales/interview/",
+      "permanent": true
+    },
+    {
+      "source": "/local-scratchpad",
+      "destination": "/tools/scratchpad/",
+      "permanent": true
+    },
+    {
+      "source": "/local-scratchpad/",
+      "destination": "/tools/scratchpad/",
+      "permanent": true
+    },
+    {
+      "source": "/learning-cards",
+      "destination": "/learning/",
+      "permanent": true
+    },
+    {
+      "source": "/learning-cards/",
+      "destination": "/learning/",
+      "permanent": true
+    },
+    {
+      "source": "/reading-log-explorer",
+      "destination": "/reading/",
+      "permanent": true
+    },
+    {
+      "source": "/reading-log-explorer/",
+      "destination": "/reading/",
+      "permanent": true
+    },
+    {
+      "source": "/meddppicc-scorecard",
+      "destination": "/sales/meddpicc/",
+      "permanent": true
+    },
+    {
+      "source": "/meddppicc-scorecard/",
+      "destination": "/sales/meddpicc/",
+      "permanent": true
+    },
+    {
+      "source": "/account-pov-builder",
+      "destination": "/sales/pov-builder/",
+      "permanent": true
+    },
+    {
+      "source": "/account-pov-builder/",
+      "destination": "/sales/pov-builder/",
+      "permanent": true
+    },
+    {
+      "source": "/meddpicc-scorecard",
+      "destination": "/sales/meddpicc/",
+      "permanent": true
+    },
+    {
+      "source": "/meddpicc-scorecard/",
+      "destination": "/sales/meddpicc/",
+      "permanent": true
+    }
+  ]
 }

@@ -9,7 +9,7 @@ import PageIntro from '../../components/PageIntro.astro';
 >
   <div class="page-shell scratchpad-page">
     <PageIntro
-      eyebrow="Utility · Experiment 02"
+      eyebrow="Utility"
       title="Daily scratchpad"
       description="A low-friction daily page for rough thinking. Each date auto-saves to this browser, and every saved page can leave as one clean Markdown dump."
     >
@@ -124,6 +124,7 @@ import PageIntro from '../../components/PageIntro.astro';
 </BaseLayout>
 
 <script>
+  import { downloadMarkdown } from '../../utils/drafts';
   const STORAGE_KEY = 'rv-lab-daily-pages-v2';
   const LEGACY_STORAGE_KEY = 'rv-lab-scratchpad-v1';
   const titleInput = document.querySelector<HTMLInputElement>('#note-title')!;
@@ -196,9 +197,15 @@ import PageIntro from '../../components/PageIntro.astro';
     day: 'numeric',
   });
 
+  let failedSave = false;
+  let invalidStore = false;
+
   const persistPages = (pagesToSave: Record<string, DailyPage>) => {
+    // Keep an unreadable notebook intact for recovery.
+    if (invalidStore) throw new Error('Existing pages could not be read');
     const store: DailyPagesStore = { version: 2, pages: pagesToSave };
     localStorage.setItem(STORAGE_KEY, JSON.stringify(store));
+    failedSave = false;
   };
 
   const readPages = (): Record<string, DailyPage> => {
@@ -206,9 +213,13 @@ import PageIntro from '../../components/PageIntro.astro';
       const stored = localStorage.getItem(STORAGE_KEY);
       if (stored) {
         const parsed = JSON.parse(stored) as Partial<DailyPagesStore>;
-        if (parsed.version === 2 && parsed.pages && typeof parsed.pages === 'object') {
+        if (parsed.version === 2 && parsed.pages && typeof parsed.pages === 'object' &&
+            !Array.isArray(parsed.pages) && Object.entries(parsed.pages).every(([key, page]) =>
+              /^\d{4}-\d{2}-\d{2}$/.test(key) && page?.date === key &&
+              typeof page.title === 'string' && typeof page.body === 'string')) {
           return parsed.pages;
         }
+        throw new Error('Unknown daily pages format');
       }
 
       const legacyStored = localStorage.getItem(LEGACY_STORAGE_KEY);
@@ -230,9 +241,10 @@ import PageIntro from '../../components/PageIntro.astro';
           savedAt: legacy.savedAt || new Date().toISOString(),
         },
       };
-      persistPages(migratedPages);
+      try { persistPages(migratedPages); } catch { failedSave = true; }
       return migratedPages;
     } catch {
+      invalidStore = true;
       return {};
     }
   };
@@ -270,7 +282,7 @@ import PageIntro from '../../components/PageIntro.astro';
       savedTime.dateTime = date.toISOString();
       savedTime.textContent = `· ${date.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`;
     } else if (status === 'error') {
-      savedTime.textContent = '· storage unavailable';
+      savedTime.textContent = '· download a backup before leaving';
     } else if (status === 'new') {
       savedTime.textContent = '';
     } else if (status === 'saved') {
@@ -318,6 +330,7 @@ import PageIntro from '../../components/PageIntro.astro';
       updatePageCount();
       setSaveStatus(isMeaningful ? 'saved' : 'new', now);
     } catch {
+      failedSave = true;
       setSaveStatus('error');
     }
   };
@@ -333,7 +346,9 @@ import PageIntro from '../../components/PageIntro.astro';
     updateCounts();
     updateDateControls();
 
-    if (page?.savedAt) {
+    if (invalidStore || failedSave) {
+      setSaveStatus('error');
+    } else if (page?.savedAt) {
       const savedDate = new Date(page.savedAt);
       setSaveStatus('saved', Number.isNaN(savedDate.getTime()) ? undefined : savedDate);
     } else {
@@ -365,16 +380,8 @@ import PageIntro from '../../components/PageIntro.astro';
   };
 
   const downloadDump = () => {
-    const blob = new Blob([dailyDump()], { type: 'text/markdown;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `daily-pages-${todayKey()}.md`;
-    document.body.append(link);
-    link.click();
-    link.remove();
-    URL.revokeObjectURL(url);
-    showToast(`${Object.keys(pages).length} daily ${Object.keys(pages).length === 1 ? 'page' : 'pages'} downloaded`);
+    const saved = downloadMarkdown(dailyDump(), `daily-pages-${todayKey()}.md`);
+    showToast(saved ? 'Markdown download requested' : 'Download unavailable. Copy your notes instead.');
   };
 
   const scheduleSave = () => {
@@ -436,9 +443,12 @@ import PageIntro from '../../components/PageIntro.astro';
   document.querySelector('#open-clear-dialog')?.addEventListener('click', () => clearDialog.showModal());
   document.querySelector('#cancel-clear')?.addEventListener('click', () => clearDialog.close());
   document.querySelector('#confirm-clear')?.addEventListener('click', () => {
-    delete pages[currentDate];
+    const remaining = { ...pages };
+    delete remaining[currentDate];
     try {
-      persistPages(pages);
+      persistPages(remaining);
+      pages = remaining;
+      window.clearTimeout(saveTimeout);
       titleInput.value = 'Daily page';
       editor.value = '';
       dirty = false;
@@ -450,6 +460,7 @@ import PageIntro from '../../components/PageIntro.astro';
       showToast(`${formatPageDate(currentDate)} cleared`);
     } catch {
       clearDialog.close();
+      failedSave = true;
       setSaveStatus('error');
     }
   });
@@ -466,6 +477,9 @@ import PageIntro from '../../components/PageIntro.astro';
     }
   });
 
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden && dirty) save();
+  });
   window.addEventListener('pagehide', () => {
     if (dirty) save();
   });

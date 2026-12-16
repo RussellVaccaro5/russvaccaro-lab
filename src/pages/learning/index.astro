@@ -12,7 +12,7 @@ const topicSlug = (topic: string) => topic.toLowerCase().replace(/\s+/g, '-');
 >
   <div class="page-shell learning-page">
     <PageIntro
-      eyebrow="Learning system · Experiment 03"
+      eyebrow="Learning system"
       title="Learning cards"
       description="Small ideas become useful when they return at the right moment. Each visit draws a fresh mix and works through the full deck before starting over."
     >
@@ -28,6 +28,7 @@ const topicSlug = (topic: string) => topic.toLowerCase().replace(/\s+/g, '-');
       </div>
     </PageIntro>
 
+    <p class="storage-message" role="status" id="storage-warning" hidden></p>
     <section class="learning-controls" aria-label="Learning card controls">
       <div class="control-left">
         <div class="field-group topic-field">
@@ -151,14 +152,19 @@ const topicSlug = (topic: string) => topic.toLowerCase().replace(/\s+/g, '-');
     }
   };
 
-  let state = loadState();
+  const state = loadState();
+  if (!state.bags || typeof state.bags !== 'object' || Array.isArray(state.bags)) state.bags = {};
+  if (!state.lastCardByTopic || typeof state.lastCardByTopic !== 'object' || Array.isArray(state.lastCardByTopic)) state.lastCardByTopic = {};
+  if (!learningCards.some((card) => card.topic === state.selectedTopic)) state.selectedTopic = 'all';
   let showAll = false;
 
   const saveState = () => {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     } catch {
-      // The deck still works for this page view if browser storage is blocked.
+      const warning = document.querySelector<HTMLElement>('#storage-warning')!;
+      warning.hidden = false;
+      warning.textContent = 'Browser storage unavailable. The shuffle will reset on reload.';
     }
   };
 
@@ -207,7 +213,8 @@ const topicSlug = (topic: string) => topic.toLowerCase().replace(/\s+/g, '-');
     const validIds = new Set(poolIds);
     const key = state.selectedTopic;
     const targetSize = Math.min(MIX_SIZE, pool.length);
-    let bag = (state.bags[key] ?? []).filter((id) => validIds.has(id));
+    const storedBag = state.bags[key];
+    let bag = Array.isArray(storedBag) ? [...new Set(storedBag.filter((id) => validIds.has(id)))] : [];
     const selected: string[] = [];
     let startedNewRound = false;
 

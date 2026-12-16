@@ -5,6 +5,18 @@ import StatusBadge from '../../components/StatusBadge.astro';
 
 const entries = [
   {
+    version: '0.5.1',
+    title: 'Navigation and local saves',
+    summary: 'The Lab and personal site now share navigation styles and a light or dark theme.',
+    changes: [
+      'Added redirects for older tool links and moved build notes into expandable sections.',
+      'Separated deal ratings from evidence coverage and added Markdown downloads to the scorecard.',
+      'Made draft saves immediate and added warnings when storage is unavailable.',
+      'Added a compact reading list with pagination and saved filters.',
+    ],
+    status: 'Shipped' as const,
+  },
+  {
     version: '0.5.0',
     title: 'Structured content gets a safer workflow',
     summary: 'Added a private, GitHub-authenticated editor for maintaining the lab’s data without hand-editing JSON.',

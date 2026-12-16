@@ -1,187 +1,28 @@
 ---
-import StatusBadge from './StatusBadge.astro';
-
-interface Props {
-  href: string;
-  number: string;
-  title: string;
-  description: string;
-  category: string;
-  status: 'Shipped' | 'Prototype' | 'Building';
-  technologies: string[];
-  learning: string;
-  next: string;
-  accent?: 'green' | 'orange' | 'blue';
-}
-
-const {
-  href,
-  number,
-  title,
-  description,
-  category,
-  status,
-  technologies,
-  learning,
-  next,
-  accent = 'green',
-} = Astro.props;
+import type { experiments } from '../data/experiments';
+type Props = (typeof experiments)[number];
+const { href, title, description, status, technologies, learning, next } = Astro.props;
 ---
 
-<article class={`experiment-card experiment-${accent}`}>
-  <a href={href} aria-label={`Open ${title}`}>
-    <div class="experiment-topline">
-      <span class="experiment-number">{number}</span>
-      <StatusBadge status={status} />
-    </div>
-    <div class="experiment-copy">
-      <p class="experiment-category">{category}</p>
-      <h3>{title}</h3>
-      <p>{description}</p>
-    </div>
-    <ul aria-label="Technologies used">
-      {technologies.map((technology) => <li>{technology}</li>)}
-    </ul>
-    <dl>
-      <div><dt>Learning</dt><dd>{learning}</dd></div>
-      <div><dt>Next</dt><dd>{next}</dd></div>
-    </dl>
-    <span class="open-label">Open experiment <span aria-hidden="true">↗</span></span>
-  </a>
+<article>
+  <h2><a href={href}>{title}</a></h2>
+  <p>{description}</p>
+  <details>
+    <summary>Build notes<span class="sr-only"> for {title}</span></summary>
+    <p>{status} · {technologies.join(' · ')}</p>
+    <p>{learning}</p>
+    <p><strong>Next</strong> · {next}</p>
+  </details>
 </article>
 
 <style>
-  .experiment-card {
-    --experiment-accent: var(--green);
-    position: relative;
-    overflow: hidden;
-    border: 1px solid var(--line);
-    border-radius: var(--radius-lg);
-    background: var(--surface);
-    box-shadow: var(--shadow-sm);
-    transition: transform 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
-  }
-
-  .experiment-card::before {
-    position: absolute;
-    inset: 0 0 auto;
-    height: 0.26rem;
-    background: var(--experiment-accent);
-    content: '';
-  }
-
-  .experiment-orange { --experiment-accent: var(--orange); }
-  .experiment-blue { --experiment-accent: var(--blue); }
-
-  .experiment-card:hover {
-    border-color: color-mix(in srgb, var(--experiment-accent) 48%, var(--line));
-    box-shadow: var(--shadow-lg);
-    transform: translateY(-4px);
-  }
-
-  .experiment-card > a {
-    display: flex;
-    min-height: 32rem;
-    flex-direction: column;
-    padding: 1.35rem;
-    text-decoration: none;
-  }
-
-  .experiment-topline {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 1rem;
-  }
-
-  .experiment-number {
-    color: var(--faint);
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-    font-size: 0.7rem;
-  }
-
-  .experiment-copy {
-    padding-block: 3rem 1.2rem;
-  }
-
-  .experiment-category {
-    margin: 0;
-    color: var(--experiment-accent);
-    font-size: 0.67rem;
-    font-weight: 800;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-  }
-
-  h3 {
-    margin: 0.45rem 0 0.75rem;
-    font-family: Georgia, 'Times New Roman', serif;
-    font-size: clamp(2rem, 3vw, 2.65rem);
-    font-weight: 500;
-    letter-spacing: -0.04em;
-    line-height: 1;
-  }
-
-  .experiment-copy > p:last-child {
-    margin: 0;
-    color: var(--muted);
-    font-size: 0.87rem;
-  }
-
-  ul {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.38rem;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-
-  li {
-    padding: 0.26rem 0.48rem;
-    border: 1px solid var(--line);
-    border-radius: 999px;
-    color: var(--muted);
-    font-size: 0.62rem;
-    font-weight: 680;
-  }
-
-  dl {
-    display: grid;
-    gap: 0.75rem;
-    margin: auto 0 1.1rem;
-    padding-top: 2rem;
-  }
-
-  dl > div {
-    display: grid;
-    grid-template-columns: 4rem minmax(0, 1fr);
-    gap: 0.65rem;
-    padding-top: 0.65rem;
-    border-top: 1px solid var(--line);
-  }
-
-  dt {
-    color: var(--faint);
-    font-size: 0.62rem;
-    font-weight: 760;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-  }
-
-  dd {
-    margin: 0;
-    color: var(--muted);
-    font-size: 0.72rem;
-    line-height: 1.45;
-  }
-
-  .open-label {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    color: var(--text);
-    font-size: 0.7rem;
-    font-weight: 720;
-  }
+  article { padding: 1.15rem 0; border-top: 1px solid var(--line); }
+  h2 { margin: 0; font: 500 1.55rem/1.25 var(--serif); letter-spacing: -.025em; }
+  a { text-decoration-thickness: 1px; }
+  p { font-size: .94rem; margin: .5rem 0; max-width: 54ch; }
+  details { color: var(--muted); }
+  details p, summary { font-size: .875rem; }
+  summary { width: fit-content; padding: .35rem 0; cursor: pointer; }
+  summary:hover { text-decoration: underline; }
+  @media (pointer: coarse) { summary { padding-block: .7rem; } }
 </style>
